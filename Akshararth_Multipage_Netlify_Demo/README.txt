@@ -1,0 +1,2 @@
+AKSHARARTH MULTIPAGE UI PREVIEW
+Extract and upload the entire folder containing index.html to Netlify Drop. No backend. All five pages have their own HTML files. Demo contact form does not send or store data. External photos and Google Fonts need internet access. This preview uses the previous bundled legacy React 16 runtime; use the modern React + Vite source and npm run build for production. Browser and npm build testing unavailable in this environment; source structure and route checks passed. No real enquiry data should be entered.
