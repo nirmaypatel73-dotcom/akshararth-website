@@ -1,6 +1,9 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  base = "."
-  command = "test -f Akshararth_Multipage_Netlify_Demo/index.html"
-  publish = "Akshararth_Multipage_Netlify_Demo"
+  base = "Akshararth_Multipage_React_Vite_Source/akshararth-multipage"
+  command = "npm test"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

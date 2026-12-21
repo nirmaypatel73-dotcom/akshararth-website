@@ -1,12 +1,68 @@
-import assert from 'node:assert/strict';
-import {createApp} from './src/app.js';
-import fs from 'node:fs';
-const R={Fragment:Symbol('Fragment'),createElement:(type,props,...children)=>({type,props:props||{},children:children.flat(Infinity).filter(x=>x!==null&&x!==false&&x!==undefined)}),cloneElement:(el,props)=>({...el,props:{...el.props,...props}}),Component:class{constructor(props){this.props=props}setState(state){this.state={...this.state,...state}}}};
-function expand(el){if(!el||typeof el!=='object')return el; if(typeof el.type==='function'){let v;if(el.type.prototype?.render){const inst=new el.type({...el.props,children:el.children});v=inst.render()}else v=el.type({...el.props,children:el.children.length===1?el.children[0]:el.children});return expand(v)}return {...el,children:el.children.map(expand)}}
-function walk(el){if(!el||typeof el!=='object')return [];return [el,...el.children.flatMap(walk)]}
-for(const [path,id,count,label] of [['/','top',5,'Home'],['/services/','services',5,'Services'],['/about/','about',4,'About'],['/who-we-serve/','industries',2,'Who we serve'],['/contact/','contact',1,'Contact']]){
- globalThis.location={pathname:path,search:'',hash:''};const app=new (createApp(R))({});assert.equal(app.state.active,id);const el=expand(app.render());const all=walk(el);assert.equal(all.filter(e=>e.type==='section').length,count);assert.equal(all.filter(e=>e.type==='footer').length,1);const active=all.filter(e=>e.type==='a'&&e.props['aria-current']==='page');assert.equal(active.length,1);assert.equal(active[0].children[0],label);for(const a of all.filter(e=>e.type==='a'&&e.props.href?.startsWith('/'))){const route=a.props.href.split(/[?#]/)[0];assert.ok(fs.existsSync(new URL('.'+route+'index.html',import.meta.url)),a.props.href)};console.log('PASS',path,count,'sections, active link, footer, local link paths');
- app.state.open=true;assert.equal(walk(expand(app.render())).filter(e=>e.type==='a'&&e.props['aria-current']==='page').length,2)
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { pages, shared, aliases } from "./content.js";
+const read = (path) => readFileSync("dist" + path + "index.html", "utf8");
+const sitemap = readFileSync("dist/sitemap.xml", "utf8");
+const paths = new Set(pages.map((p) => p.path));
+let links = 0;
+assert.equal(paths.size, 42);
+assert.equal((sitemap.match(/<loc>/g) || []).length, paths.size);
+const decode = (s) =>
+  s
+    .replaceAll("&amp;", "&")
+    .replaceAll("&#x27;", "'")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">");
+for (const p of pages) {
+  const html = read(p.path);
+  assert.equal((html.match(/<h1>/g) || []).length, 1);
+  assert.equal(
+    decode(html.match(/<h1>(.*?)<\/h1>/s)[1].replace(/<[^>]*>/g, "")),
+    p.sections[0].title,
+  );
+  assert.equal(decode(html.match(/<title>(.+?)<\/title>/)[1]), p.title);
+  for (const [name, value] of [
+    ["description", p.description],
+    ["keywords", p.keywords],
+  ]) {
+    const m = html.match(
+      new RegExp('<meta name="' + name + '" content="([^"]*)"'),
+    );
+    assert.equal(decode(m[1]), value);
+  }
+  assert(html.includes('name="robots" content="noindex'));
+  const canonical = html.match(/rel="canonical" href="([^"]*)"/)[1];
+  assert.equal(new URL(canonical).pathname, p.path);
+  assert(sitemap.includes("<loc>" + canonical + "</loc>"));
+  assert(html.includes(shared.disclaimer));
+  assert(!html.includes("#page-") && !html.includes("SEO settings"));
+  const nav = html.match(/<nav id="navigation".*?<\/nav>/s)[0];
+  assert.equal((nav.match(/aria-current="page"/g) || []).length, 1);
+  assert.equal((nav.match(/<a href=|<a class=/g) || []).length, 42);
+  for (const [, href] of html.matchAll(/<a [^>]*?href="([^"]+)"/g)) {
+    if (href.startsWith("#"))
+      assert(html.includes('id="' + href.slice(1) + '"'), href);
+    else if (href.startsWith("/"))
+      assert(paths.has(href.split(/[?#]/)[0]), href);
+    else assert(/^(mailto:|https:\/\/|tel:)/.test(href), href);
+    links++;
+  }
+  for (const [, file] of html.matchAll(
+    /(?:src|href)="(\/(?:photos|assets)\/[^"]+)"/g,
+  ))
+    assert(existsSync("dist" + file), file);
+  const main = html.match(/<main .*?<\/main>/s)[0];
+  if (p.id !== 42) assert(main.includes("/contact/"));
+  if (["Accounting", "Loans", "Finance"].includes(p.menu))
+    assert(main.includes("?service=" + p.menu + "&amp;from=" + p.id));
 }
-globalThis.location={pathname:'/contact/',search:'?service=Taxation%20%26%20GST',hash:''};const app=new (createApp(R))({});assert.equal(app.state.service,'Taxation & GST');const form=walk(expand(app.render())).find(e=>e.type==='form');let prevented=false;form.props.onSubmit({preventDefault:()=>prevented=true});assert.ok(prevented);assert.ok(app.state.submitted);console.log('PASS service preselection and demo form submit handler');
-globalThis.location={pathname:'/does-not-exist/',search:'',hash:''};assert.equal(new (createApp(R))({}).state.active,'not-found');console.log('PASS unknown route');
+assert.equal((read("/faqs/").match(/<summary>/g) || []).length, 22);
+for (const [alias, id] of Object.entries(aliases))
+  assert.equal(read(alias), read(pages.find((p) => p.id === id).path));
+assert(existsSync("dist/404.html"));
+console.log(
+  "Passed all 42 pages, metadata, navigation, " +
+    links +
+    " links, assets, FAQ count, legacy routes and 404.",
+);

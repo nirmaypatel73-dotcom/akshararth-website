@@ -1,32 +1,30 @@
-# Akshararth — Multipage website UI
+# Akshararth website
 
-Standalone reconstruction of the current multipage Framer project using React, JavaScript, Vite and CSS. No Framer runtime, backend, database or admin page. The contact form is a non-persistent UI demo: no submissions are sent or stored. Phone, email and WhatsApp links are real links; use dummy data in the form.
+The public review site at [akshararth-website.netlify.app](https://akshararth-website.netlify.app/) builds from this React and Vite project. The separate Akshararth_Multipage_Netlify_Demo folder retains the previous five-page snapshot.
 
-## Development
+## Run locally
 
-Requires Node.js 20.19+ or 22.12+ (22 recommended).
+Use Node.js 22.12+ in this folder.
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Use `npm run build` to produce `dist/` and `npm run preview` to preview it. Do not open index.html with file://; serve via HTTP.
+Run `npm test` to build the site and check the generated HTML, page metadata, navigation, sitemap, aliases, asset paths and internal links. Use `npm run preview` to inspect the build. Serve the generated `dist/` folder at the domain root.
 
-## Pages
+## Update the copy
 
-Home `/`, Services `/services/`, About `/about/`, Who We Serve `/who-we-serve/`, Contact `/contact/`.
+Edit `content.md`. Keep the two-digit page IDs and heading structure. Each page header specifies the navigation group, label and permanent path. Internal links reference the corresponding page ID. The final contact link supplies the page action. The original document's directory, publishing instructions and sequential reading links are excluded.
 
-Each route has a real HTML entry point. Shared React navigation and footer are in `src/app.js`; route selection is based on the current URL. Services and FAQ deep links use section anchors. Service enquiry links pass a service name in the URL query string. The active navigation indicator follows the loaded route. `404.html` provides a fallback page on Netlify.
+`content.js` parses the Markdown and validates page references. `vite.config.js` renders the React components to a separate HTML file for each route. The browser hydrates those pages for interaction. Restart the dev server after editing the Markdown. The build generates .pages and dist, so make changes in src or content.md.
 
-## Deploy
+Home, About and Contact keep their addresses. The old /services/ and /who-we-serve/ links still load the corresponding pages. src/main.js maps old section bookmarks. The site has a dedicated 404 page.
 
-For Netlify, import this repository, use build command `npm run build` and publish directory `dist`. `netlify.toml` already supplies these settings. Alternatively build locally and upload `dist` through Netlify Drop. For the separately supplied static preview, extract and upload the folder containing index.html (no build needed). Root hosting only, not a subdirectory such as GitHub Pages /repository/.
+## Demo scope
 
-## Design and limitations
+The site has no backend, editor or analytics. The contact form prepares a draft in the visitor’s mail app after validation and consent. The visitor must send it there. The website never confirms delivery or saves the form contents. Do not enter identity documents, financial records, passwords or OTPs.
 
-Official blue #004AAD, orange #FF751F, white #FFFFFF, logo and favicon. Poppins uses Google Fonts; keywords use Recoleta Alt when available and fall back to Poppins. A licensed Recoleta Alt webfont must be provided and configured for exact typography. Photographs are external Unsplash URLs; if unavailable, a branded fallback appears. CSS/JavaScript reproduce the design and interactions, rather than exporting Framer's generated code or exact Framer Motion effects. The static preview uses the legacy React runtime bundled with the previous demo; development source targets React 19. The modern npm build requires dependency installation and was not tested in the offline environment. Review external image/font loading and physical-device behavior before production use. Keep company source private unless the company approves publication.
+The demo stays noindex. Before a separate company launch, confirm the domain, the privacy notice, specialist services and the enquiry delivery method with the company. Set CANONICAL_ORIGIN to the approved HTTPS origin for canonical URLs and the sitemap and review indexing in index.html. Live delivery would require a configured endpoint and verified receipt.
 
-## Verification
-
-Run `npm test` (requires Node, but no dependencies) for structural checks of the five routes, active menu state, shared footer, local link paths, mobile active state, service preselection and the form submit handler. The Chromium browser in this environment blocked local/synthetic URLs, so no new browser visual or click-test result is claimed. The npm registry could not be reached, so the modern Vite build has not been run here. The optional prebuilt demo uses the previous React 16.0 runtime; use the modern source build for production.
+The existing blue, orange and white palette, SVG icons, custom cursor, keyboard focus styles, mobile process rail and reduced-motion support are retained. Poppins is bundled locally. Recoleta Alt is used for keywords when installed, with Poppins as the fallback. The photographs are local copies of the existing Unsplash images.
