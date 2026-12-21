@@ -88,6 +88,85 @@ function Inline({ items }) {
     ),
   );
 }
+function ScrollableTable({ rows }) {
+  const scroller = useRef(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  function measure() {
+    const el = scroller.current;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setEdges((old) =>
+      old.left === left && old.right === right ? old : { left, right },
+    );
+  }
+  useEffect(() => {
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller.current);
+    observer.observe(scroller.current.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+  function move(direction) {
+    const el = scroller.current;
+    el.scrollBy({ left: direction * el.clientWidth * 0.8 });
+  }
+  const scrollable = edges.left || edges.right;
+  return (
+    <div className="table-wrap">
+      {scrollable && (
+        <div className="table-controls">
+          <span>Scroll table</span>
+          <button
+            type="button"
+            aria-label="Scroll table left"
+            disabled={!edges.left}
+            onClick={() => move(-1)}
+          >
+            <Icon name="left" />
+          </button>
+          <button
+            type="button"
+            aria-label="Scroll table right"
+            disabled={!edges.right}
+            onClick={() => move(1)}
+          >
+            <Icon name="right" />
+          </button>
+        </div>
+      )}
+      <div
+        className="table-area"
+        ref={scroller}
+        onScroll={measure}
+        role="region"
+        tabIndex={scrollable ? 0 : undefined}
+        aria-label={rows[0].map((c) => c[0]).join(", ")}
+      >
+        <table>
+          <thead>
+            <tr>
+              {rows[0].map((c, j) => (
+                <th scope="col" key={j}>
+                  <Inline items={c} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(1).map((row, k) => (
+              <tr key={k}>
+                {row.map((c, j) => (
+                  <td key={j}>
+                    <Inline items={c} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 export function Blocks({ blocks }) {
   return (
     <div className="copy">
@@ -109,39 +188,7 @@ export function Blocks({ blocks }) {
               ))}
             </div>
           );
-        if (b.table)
-          return (
-            <div
-              className="table-area"
-              role="region"
-              tabIndex={0}
-              aria-label={b.table[0].map((c) => c[0]).join(", ")}
-              key={i}
-            >
-              <table>
-                <thead>
-                  <tr>
-                    {b.table[0].map((c, j) => (
-                      <th scope="col" key={j}>
-                        <Inline items={c} />
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {b.table.slice(1).map((row, k) => (
-                    <tr key={k}>
-                      {row.map((c, j) => (
-                        <td key={j}>
-                          <Inline items={c} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          );
+        if (b.table) return <ScrollableTable rows={b.table} key={i} />;
         if (b.list)
           return (
             <ul
@@ -175,7 +222,7 @@ export function Question({ section }) {
 }
 export function Call() {
   const { enquiry, page } = useContext(Context);
-  return <Button href={enquiry}>{page.action}</Button>;
+  return <Button href={enquiry + "#enquiry"}>{page.action}</Button>;
 }
 
 function byGroup(items, property) {
@@ -189,14 +236,42 @@ export function Header() {
   const [open, setOpen] = useState(false),
     [panel, setPanel] = useState("");
   const header = useRef(null),
+    nav = useRef(null),
     burger = useRef(null);
   function close() {
     setOpen(false);
     setPanel("");
   }
   useEffect(() => {
+    if (open) nav.current.scrollTop = 0;
+  }, [open]);
+  useEffect(() => {
+    const menu = nav.current;
+    if (!open || !panel) return;
+    const trigger = menu.querySelector('[aria-expanded="true"]');
+    if (!trigger) return;
+    // Keep the group label and its first links together inside the menu.
+    const top =
+      trigger.getBoundingClientRect().top - menu.getBoundingClientRect().top;
+    const height = trigger.parentElement.offsetHeight;
+    if (top < 0 || top + height > menu.clientHeight) menu.scrollTop += top - 10;
+  }, [open, panel]);
+  useEffect(() => {
     function outside(e) {
-      if (!header.current.contains(e.target)) close();
+      if (!header.current.contains(e.target) || e.target === header.current)
+        close();
+      else if (
+        e.type === "focusin" &&
+        !open &&
+        panel &&
+        !e.target
+          .closest(".menu-group")
+          ?.querySelector('[aria-expanded="true"]')
+      )
+        setPanel("");
+    }
+    function resetOnBack(e) {
+      if (e.persisted) close();
     }
     function escape(e) {
       if (e.key !== "Escape") return;
@@ -212,11 +287,13 @@ export function Header() {
     }
     const media = matchMedia("(max-width:1050px)");
     media.addEventListener("change", close);
+    window.addEventListener("pageshow", resetOnBack);
     document.addEventListener("keydown", escape);
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
     return () => {
       media.removeEventListener("change", close);
+      window.removeEventListener("pageshow", resetOnBack);
       document.removeEventListener("keydown", escape);
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
@@ -252,6 +329,10 @@ export function Header() {
           </button>
           <nav
             id="navigation"
+            ref={nav}
+            onClick={(e) => {
+              if (e.target.closest("a")) close();
+            }}
             aria-label="Main navigation"
             className={"primary" + (open ? " showing" : "")}
           >
@@ -278,15 +359,7 @@ export function Header() {
                       className={top}
                       aria-expanded={expanded}
                       aria-controls={"group-" + name}
-                      onClick={(e) => {
-                        setPanel(expanded ? "" : name);
-                        if (open && !expanded) {
-                          const el = e.currentTarget;
-                          requestAnimationFrame(() =>
-                            el.scrollIntoView({ block: "nearest" }),
-                          );
-                        }
-                      }}
+                      onClick={() => setPanel(expanded ? "" : name)}
                       onKeyDown={(e) => {
                         if (e.key === "ArrowDown") {
                           e.preventDefault();

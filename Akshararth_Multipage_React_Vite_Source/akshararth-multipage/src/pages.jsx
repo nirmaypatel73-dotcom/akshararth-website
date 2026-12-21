@@ -43,7 +43,11 @@ export function Home() {
             </div>
             <div className="actions">
               {intro.blocks[1].links.map((l, i) => (
-                <Button key={l.id} href={l.href} outline={i > 0}>
+                <Button
+                  key={l.id}
+                  href={l.id === 42 ? l.href + "#enquiry" : l.href}
+                  outline={i > 0}
+                >
                   {l.label}
                 </Button>
               ))}
@@ -170,6 +174,11 @@ export function Opening() {
           <H1 title={intro.title} />
           <Blocks blocks={intro.blocks} />
           {page.action && <Call />}
+          {page.id === 42 && (
+            <div className="form-shortcut">
+              <Button href="#enquiry">{page.form.title}</Button>
+            </div>
+          )}
         </div>
         {!compact && <Photo name={imageFor(page.id)} hero />}
       </div>
@@ -179,8 +188,37 @@ export function Opening() {
 
 function Explorer({ items }) {
   const [selected, select] = useState(0);
+  const [mobile, setMobile] = useState(false);
   const timer = useRef();
-  React.useEffect(() => () => clearTimeout(timer.current), []);
+  React.useEffect(() => {
+    const screen = matchMedia("(max-width:720px)");
+    function syncMode() {
+      clearTimeout(timer.current);
+      setMobile(screen.matches);
+      if (!screen.matches) select((current) => current ?? 0);
+    }
+    syncMode();
+    screen.addEventListener("change", syncMode);
+    return () => {
+      screen.removeEventListener("change", syncMode);
+      clearTimeout(timer.current);
+    };
+  }, []);
+  function choose(i, button) {
+    clearTimeout(timer.current);
+    if (selected === i) {
+      if (mobile) select(null);
+      return;
+    }
+    select(i);
+    if (mobile)
+      requestAnimationFrame(() => {
+        const top = button.getBoundingClientRect().top;
+        const bottom = button.nextElementSibling.getBoundingClientRect().bottom;
+        if (top < 84 || bottom > window.innerHeight)
+          button.scrollIntoView({ block: "start", behavior: "instant" });
+      });
+  }
   return (
     <div className="explorer">
       {items.map(([link, description], i) => (
@@ -188,18 +226,27 @@ function Explorer({ items }) {
           <button
             type="button"
             aria-expanded={i === selected}
+            aria-disabled={!mobile && i === selected ? true : undefined}
             aria-controls={"service-" + link.id}
             className={"service-tab" + (i === selected ? " active" : "")}
-            onMouseEnter={() => {
-              if (matchMedia("(hover:hover) and (min-width:721px)").matches)
+            onPointerEnter={(event) => {
+              if (
+                !mobile &&
+                event.pointerType === "mouse" &&
+                !event.currentTarget
+                  .closest(".explorer")
+                  .querySelector(".detail:focus-within")
+              )
                 timer.current = setTimeout(() => select(i), 140);
             }}
-            onMouseLeave={() => clearTimeout(timer.current)}
-            onClick={() => select(i)}
+            onPointerLeave={() => clearTimeout(timer.current)}
+            onClick={(event) => choose(i, event.currentTarget)}
           >
             <span className="number">{num(i + 1)}</span>
             {link.label}
-            <Icon name={i === selected ? "minus" : "plus"} />
+            <Icon
+              name={mobile ? (i === selected ? "minus" : "plus") : "right"}
+            />
           </button>
           <article
             className="detail"
@@ -316,7 +363,14 @@ export function Article() {
               {page.id === 9 && i === 0 ? (
                 <div className="choices">
                   {s.blocks[0].list.map((items, j) => (
-                    <div key={j}>
+                    <div
+                      key={j}
+                      className={
+                        items.filter((item) => item.href).length === 1
+                          ? "single-choice"
+                          : undefined
+                      }
+                    >
                       <Icon name="arrow" />
                       <Blocks blocks={[{ text: items }]} />
                     </div>
@@ -419,19 +473,34 @@ export function Process() {
   const steps = page.sections.slice(1),
     rail = useRef(null);
   const [index, setIndex] = useState(0);
+  // The first and last cards sit flush with the rail. The rest snap to the centre.
+  function snapOffset(el, child) {
+    const centre = child.offsetLeft - (el.clientWidth - child.offsetWidth) / 2;
+    return Math.max(0, Math.min(el.scrollWidth - el.clientWidth, centre));
+  }
+  function syncStep() {
+    const el = rail.current;
+    const distances = Array.from(el.children, (child) =>
+      Math.abs(snapOffset(el, child) - el.scrollLeft),
+    );
+    setIndex(distances.indexOf(Math.min(...distances)));
+  }
+  React.useEffect(() => {
+    const observer = new ResizeObserver(syncStep);
+    observer.observe(rail.current);
+    observer.observe(rail.current.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
   function go(i) {
-    const r = rail.current;
-    r.scrollTo({
-      left: r.children[i].offsetLeft - r.children[0].offsetLeft,
-      behavior: matchMedia("(prefers-reduced-motion:reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
+    const el = rail.current;
+    if (el.getBoundingClientRect().top < 74)
+      el.scrollIntoView({ block: "start", inline: "nearest" });
+    el.scrollTo({ left: snapOffset(el, el.children[i]) });
   }
   return (
     <Section className="process">
       <div className="rail-controls">
-        <span>
+        <span aria-live="polite" aria-atomic="true">
           {num(index + 1)} / {num(steps.length)}
         </span>
         <button
@@ -451,21 +520,7 @@ export function Process() {
           <Icon name="right" />
         </button>
       </div>
-      <div
-        className="steps"
-        ref={rail}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const width = el.children[1].offsetLeft - el.children[0].offsetLeft;
-          if (width)
-            setIndex(
-              Math.max(
-                0,
-                Math.min(steps.length - 1, Math.round(el.scrollLeft / width)),
-              ),
-            );
-        }}
-      >
+      <div className="steps" ref={rail} onScroll={syncStep}>
         {steps.map((s, i) => (
           <article
             key={s.title}
@@ -488,6 +543,7 @@ export function Process() {
           <button
             type="button"
             aria-label={s.title}
+            aria-current={index === i ? "step" : undefined}
             key={s.title}
             className={index === i ? "active" : ""}
             onClick={() => go(i)}

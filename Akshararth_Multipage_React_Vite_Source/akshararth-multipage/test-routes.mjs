@@ -40,12 +40,19 @@ for (const p of pages) {
   const nav = html.match(/<nav id="navigation".*?<\/nav>/s)[0];
   assert.equal((nav.match(/aria-current="page"/g) || []).length, 1);
   assert.equal((nav.match(/<a href=|<a class=/g) || []).length, 42);
+  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, "Duplicate ID at " + p.path);
+  for (const [, id] of html.matchAll(/aria-controls="([^"]+)"/g))
+    assert(ids.includes(id), "Missing control target " + id + " at " + p.path);
   for (const [, href] of html.matchAll(/<a [^>]*?href="([^"]+)"/g)) {
     if (href.startsWith("#"))
       assert(html.includes('id="' + href.slice(1) + '"'), href);
-    else if (href.startsWith("/"))
-      assert(paths.has(href.split(/[?#]/)[0]), href);
-    else assert(/^(mailto:|https:\/\/|tel:)/.test(href), href);
+    else if (href.startsWith("/")) {
+      const { pathname, hash } = new URL(decode(href), canonical);
+      assert(paths.has(pathname), href);
+      if (hash)
+        assert(read(pathname).includes('id="' + hash.slice(1) + '"'), href);
+    } else assert(/^(mailto:|https:\/\/|tel:)/.test(href), href);
     links++;
   }
   for (const [, file] of html.matchAll(
@@ -55,7 +62,10 @@ for (const p of pages) {
   const main = html.match(/<main .*?<\/main>/s)[0];
   if (p.id !== 42) assert(main.includes("/contact/"));
   if (["Accounting", "Loans", "Finance"].includes(p.menu))
-    assert(main.includes("?service=" + p.menu + "&amp;from=" + p.id));
+    assert(
+      main.includes("?service=" + p.menu + "&amp;from=" + p.id + "#enquiry"),
+    );
+  if (p.id === 42) assert(nav.includes('href="#enquiry"'));
 }
 assert.equal((read("/faqs/").match(/<summary>/g) || []).length, 22);
 for (const [alias, id] of Object.entries(aliases))

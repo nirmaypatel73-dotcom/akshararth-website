@@ -9,10 +9,12 @@ export function App({ page, shared }) {
     Article;
   const service = topicFor(page);
   const enquiry =
-    "/contact/" +
-    (service === "Help me decide"
-      ? ""
-      : "?service=" + service + "&from=" + page.id);
+    page.id === 42
+      ? "#enquiry"
+      : "/contact/" +
+        (service === "Help me decide"
+          ? ""
+          : "?service=" + service + "&from=" + page.id);
   return (
     <Context.Provider value={{ ...shared, page, enquiry }}>
       <Header />

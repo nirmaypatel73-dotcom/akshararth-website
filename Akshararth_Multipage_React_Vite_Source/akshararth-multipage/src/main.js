@@ -44,7 +44,7 @@ function scroll() {
   const total = document.documentElement.scrollHeight - innerHeight;
   document.documentElement.style.setProperty(
     "--scroll",
-    (total > 0 ? (scrollY / total) * 100 : 0) + "%",
+    (total > 0 ? Math.min(100, Math.max(0, (scrollY / total) * 100)) : 0) + "%",
   );
   if (hero && !reduced.matches)
     hero.style.transform =
@@ -52,6 +52,8 @@ function scroll() {
 }
 scroll();
 window.addEventListener("scroll", scroll, { passive: true });
+window.addEventListener("resize", scroll);
+new ResizeObserver(scroll).observe(document.body);
 const observer = new IntersectionObserver(
   (entries) =>
     entries.forEach((e) => {

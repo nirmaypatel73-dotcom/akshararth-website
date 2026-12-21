@@ -26,6 +26,7 @@ export function Contact() {
   const [service, choose] = useState(other);
   const [origin, setOrigin] = useState("");
   const [channel, setChannel] = useState("Email");
+  const [details, setDetails] = useState({ Email: "", Phone: "", city: "" });
   const [draft, setDraft] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -45,6 +46,9 @@ export function Contact() {
     if (from && topicFor(from) === topic && from.id !== 42)
       setOrigin(from.label);
   }, []);
+  function remember(field, value) {
+    setDetails((previous) => ({ ...previous, [field]: value }));
+  }
   function prepare(e) {
     e.preventDefault();
     const fields = new FormData(e.currentTarget);
@@ -149,6 +153,8 @@ export function Contact() {
                 <input
                   required
                   name="city"
+                  value={details.city}
+                  onChange={(e) => remember("city", e.target.value)}
                   autoComplete="address-level2"
                   maxLength={70}
                   pattern=".*\S.*"
@@ -177,6 +183,8 @@ export function Contact() {
                     : undefined
                 }
                 name="contact"
+                value={details[channel]}
+                onChange={(e) => remember(channel, e.target.value)}
                 autoComplete={channel === "Email" ? "email" : "tel"}
                 required
                 maxLength={100}

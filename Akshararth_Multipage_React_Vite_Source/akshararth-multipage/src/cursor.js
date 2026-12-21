@@ -40,6 +40,7 @@ export function mountBrandCursor() {
     }
   }
   function move(e) {
+    if (e.type === "pointerover" && !visible) return;
     const target = e.target instanceof Element ? e.target : null;
     if (
       !media.matches ||
@@ -66,11 +67,17 @@ export function mountBrandCursor() {
     }
     cursor.classList.toggle(
       "action",
-      !!target.closest("a[href],button:not(:disabled),[role=button],summary"),
+      !!target.closest(
+        'a[href],button:not(:disabled, [aria-disabled="true"]),[role=button],summary',
+      ),
     );
     cursor.classList.toggle(
       "inverse",
-      !!target.closest(".blue,.step.selected"),
+      (!!target.closest(".blue,.primary.showing,.btn:not(.outline),th") ||
+        (window.innerWidth <= 1050 && !!target.closest(".step.selected"))) &&
+        !target.closest(
+          ".blue .btn,.primary.showing .contact-nav,.footer-logo",
+        ),
     );
     place(dot, x, y);
     if (!frame) frame = requestAnimationFrame(tick);
@@ -90,6 +97,7 @@ export function mountBrandCursor() {
       if (document.hidden) hide();
     };
   document.addEventListener("pointermove", move, { passive: true });
+  document.addEventListener("pointerover", move, { passive: true });
   document.addEventListener("pointerdown", down, { passive: true });
   window.addEventListener("pointerup", up, { passive: true });
   document.addEventListener("pointercancel", hide);
@@ -103,6 +111,7 @@ export function mountBrandCursor() {
     hide();
     cursor.remove();
     document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerover", move);
     document.removeEventListener("pointerdown", down);
     window.removeEventListener("pointerup", up);
     document.removeEventListener("pointercancel", hide);
