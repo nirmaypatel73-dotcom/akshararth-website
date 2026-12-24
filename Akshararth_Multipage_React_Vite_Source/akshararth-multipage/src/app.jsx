@@ -4,6 +4,9 @@ import { Home, Article, FAQ, About, Process, Opening } from "./pages.jsx";
 import { Contact } from "./contact.jsx";
 
 export function App({ page, shared }) {
+  // Before hydration, use native links and disclosures that also work without JS.
+  const [ready, setReady] = React.useState(false);
+  React.useEffect(() => setReady(true), []);
   const Body =
     { 35: Article, 36: About, 37: Process, 41: FAQ, 42: Contact }[page.id] ||
     Article;
@@ -16,7 +19,7 @@ export function App({ page, shared }) {
           ? ""
           : "?service=" + service + "&from=" + page.id);
   return (
-    <Context.Provider value={{ ...shared, page, enquiry }}>
+    <Context.Provider value={{ ...shared, page, enquiry, ready }}>
       <Header />
       <main id="main-content" tabIndex="-1">
         {page.id === 1 ? (

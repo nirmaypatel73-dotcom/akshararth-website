@@ -7,7 +7,6 @@
   --orange: #ff751f;
   --white: #fff;
   --line: #004aad26;
-  --scroll: 0%;
   font-family: Poppins, Arial, sans-serif;
   color: var(--blue);
   background: var(--white);
@@ -41,14 +40,6 @@ button:disabled {
   opacity: 0.35;
   cursor: default;
 }
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: 3px solid var(--orange);
-  outline-offset: 4px;
-}
 svg {
   flex-shrink: 0;
   vertical-align: middle;
@@ -66,7 +57,7 @@ p {
 h1,
 h2 {
   font-weight: 600;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
   line-height: 1.12;
   text-wrap: balance;
 }
@@ -184,11 +175,9 @@ header {
 }
 .progress {
   height: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--orange) var(--scroll),
-    transparent var(--scroll)
-  );
+  background: var(--orange);
+  transform-origin: left;
+  transform: scaleX(0);
 }
 .hamburger {
   display: none;
@@ -217,12 +206,25 @@ header {
 .hamburger span:nth-child(3) {
   top: 32px;
 }
+.basic-toggle {
+  display: none;
+}
+header summary {
+  list-style: none;
+  cursor: pointer;
+}
+header summary::-webkit-details-marker {
+  display: none;
+}
+.basic-toggle[open] span:first-child,
 .hamburger.open span:first-child {
   transform: translateY(9px) rotate(45deg);
 }
+.basic-toggle[open] span:nth-child(2),
 .hamburger.open span:nth-child(2) {
   opacity: 0;
 }
+.basic-toggle[open] span:nth-child(3),
 .hamburger.open span:nth-child(3) {
   transform: translateY(-9px) rotate(-45deg);
 }
@@ -265,6 +267,12 @@ header {
 }
 .hero-visual {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px;
+  gap: 32px;
   border-radius: 14px;
   overflow: hidden;
   min-height: 450px;
@@ -292,9 +300,8 @@ header {
   border-radius: 0;
 }
 .photo-label {
-  position: absolute;
-  top: 16px;
-  left: 16px;
+  position: relative;
+  max-width: 100%;
   background: #004aade6;
   color: white;
   font-size: 10px;
@@ -303,10 +310,8 @@ header {
   border-radius: 5px;
 }
 .journey-float {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
-  right: 16px;
+  position: relative;
+  width: 100%;
   max-width: 350px;
   background: #fffffff5;
   color: var(--blue);
@@ -369,7 +374,7 @@ header {
   grid-row: 1 / 7;
   align-self: start;
 }
-.service-row:first-child button {
+.service-row:first-child .service-tab {
   border-top: 1px solid var(--line);
 }
 .service-tab {
@@ -713,6 +718,12 @@ footer small {
     position: relative;
     padding-bottom: 6px;
   }
+  .steps.basic-steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    mask-image: none;
+    overflow: visible;
+  }
   .steps::-webkit-scrollbar {
     display: none;
   }
@@ -924,11 +935,11 @@ footer small {
   .hero-visual {
     min-height: 310px;
   }
+  .hero-visual {
+    padding: 12px;
+  }
   .journey-float {
     padding: 13px;
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
   }
   .journey-float div {
     padding: 7px 0;
@@ -986,10 +997,12 @@ footer small {
 .brand-cursor-ring,
 .brand-cursor-dot {
   position: absolute;
+  left: 0;
+  top: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
   border-radius: 50%;
-  will-change: left, top;
+  will-change: translate;
 }
 .brand-cursor-ring {
   width: 38px;
@@ -1349,9 +1362,35 @@ footer small {
 body {
   overflow-wrap: break-word;
 }
+::selection {
+  color: white;
+  background: var(--blue);
+}
+.blue ::selection,
+.primary.showing ::selection {
+  color: var(--blue);
+  background: white;
+}
+.rail-controls span,
+.step-top span {
+  font-variant-numeric: tabular-nums;
+}
 :focus-visible {
-  outline: 3px solid var(--orange);
+  outline: 3px solid var(--blue);
   outline-offset: 4px;
+}
+.blue :focus-visible,
+.primary.showing :focus-visible {
+  outline-color: white;
+}
+@media (max-width: 720px) {
+  .copy p,
+  .heading .copy p,
+  .contact-info .copy p,
+  .questions .copy p {
+    font-size: 16px;
+    line-height: 1.65;
+  }
 }
 #main-content:focus {
   outline: none;
@@ -1402,6 +1441,7 @@ body {
   transform: rotate(90deg);
   transition: transform 0.2s;
 }
+.menu-group[open] .top-link svg,
 .top-link[aria-expanded="true"] svg {
   transform: rotate(-90deg);
 }
@@ -1441,6 +1481,7 @@ body {
   padding: 26px 32px;
   border-radius: 17px;
   animation: detail-in 0.22s ease;
+  max-height: calc(100vh - 110px);
   max-height: calc(100dvh - 110px);
   overflow: auto;
   overscroll-behavior: contain;
@@ -1504,7 +1545,7 @@ body {
   html {
     scroll-padding-top: 88px;
   }
-  html:has(.primary.showing) {
+  html:has(.primary.showing, .basic-toggle[open]) {
     overflow: hidden;
   }
   header:has(.primary.showing)::before {
@@ -1517,6 +1558,7 @@ body {
     min-height: 72px;
     padding: 11px 24px;
   }
+  .basic-toggle,
   .hamburger {
     display: block;
   }
@@ -1526,6 +1568,7 @@ body {
   .primary {
     display: none;
   }
+  .basic-toggle[open] + .primary,
   .primary.showing {
     display: block;
     position: absolute;
@@ -1539,6 +1582,7 @@ body {
     background: var(--blue);
     color: #fff;
     padding: 12px 22px 22px;
+    scrollbar-color: #ffffffa6 transparent;
     border-radius: 16px;
     box-shadow: 0 12px 35px #004aad44;
     overflow: auto;
@@ -1560,6 +1604,7 @@ body {
   }
   .top-link small {
     display: block;
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
   }
   .top-link svg {
@@ -1619,6 +1664,8 @@ body {
 }
 .journey-float div a {
   display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 12px;
   padding: 10px 0;
@@ -1866,7 +1913,11 @@ body {
   line-height: 1.55;
   padding: 9px 16px;
 }
+.chapter-toggle {
+  display: none;
+}
 .reading aside a:hover,
+.reading aside a[aria-current="location"],
 .reading aside a:focus-visible {
   border-left-color: var(--orange);
   background: #004aad08;
@@ -1999,8 +2050,16 @@ tbody tr:last-child td {
   background: #004aad0b;
   box-shadow: inset 3px 0 var(--orange);
 }
-.service-tab[aria-disabled="true"] {
-  cursor: default;
+.catalog .service-tab:hover {
+  background: #004aad0e;
+}
+.service-tab svg {
+  transition: transform 180ms ease-out;
+}
+@media (min-width: 721px) {
+  .service-tab:is(:hover, :focus-visible) svg {
+    transform: translateX(4px);
+  }
 }
 .explorer {
   overflow-anchor: none;
@@ -2136,7 +2195,41 @@ tbody tr:last-child td {
 }
 .form label {
   min-width: 0;
-  justify-content: flex-end;
+}
+.form[disabled] {
+  display: none;
+}
+.form input,
+.form textarea,
+.form select {
+  border-color: #004aad80;
+  caret-color: var(--blue);
+}
+.form [aria-invalid="true"] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--orange);
+}
+.form .error {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.consent + .error {
+  margin-top: 8px;
+}
+.form .draft .btn {
+  margin: 14px 0 8px;
+}
+@media (min-width: 600px) {
+  .form label:has(select[name="channel"]),
+  .form label:has(input[name="contact"]) {
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 7px;
+    align-items: end;
+  }
 }
 .form label.consent {
   flex-direction: row;
@@ -2194,8 +2287,43 @@ tbody tr:last-child td {
   .hero .btn {
     padding-inline: 15px;
   }
+  .reading {
+    display: block;
+  }
   .reading aside {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    width: 100%;
+    max-width: 840px;
+    padding: 0;
+    margin: 0 auto 20px;
+  }
+  .chapter-toggle {
+    width: 100%;
+    min-height: 48px;
+    border: 1px solid var(--line);
+    background: #004aad08;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 16px;
+    text-align: left;
+  }
+  .chapter-toggle[aria-expanded="false"] + #chapter-links,
+  .chapter-toggle + #chapter-links .eyebrow {
     display: none;
+  }
+  #chapter-links {
+    margin: 8px 0 0 4px;
+  }
+  #chapter-links a {
+    font-size: 14px;
+    padding-block: 12px;
   }
   .chapters {
     max-width: 840px;

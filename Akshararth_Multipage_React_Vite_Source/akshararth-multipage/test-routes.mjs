@@ -39,7 +39,23 @@ for (const p of pages) {
   assert(!html.includes("#page-") && !html.includes("SEO settings"));
   const nav = html.match(/<nav id="navigation".*?<\/nav>/s)[0];
   assert.equal((nav.match(/aria-current="page"/g) || []).length, 1);
-  assert.equal((nav.match(/<a href=|<a class=/g) || []).length, 42);
+  const destinations = Array.from(
+    nav.matchAll(/<a [^>]*href="([^"]+)"/g),
+    ([, href]) => {
+      const { pathname } = new URL(decode(href), canonical);
+      return pathname;
+    },
+  );
+  assert.equal(destinations.length, paths.size);
+  assert.deepEqual(
+    new Set(destinations),
+    paths,
+    "Missing navigation link at " + p.path,
+  );
+  // The rendered HTML must also provide a way in before React loads.
+  assert(html.includes('<details class="basic-toggle">'));
+  assert.equal((nav.match(/<details class="menu-group"/g) || []).length, 5);
+  assert(!nav.includes('hidden=""'));
   const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, "Duplicate ID at " + p.path);
   for (const [, id] of html.matchAll(/aria-controls="([^"]+)"/g))
@@ -65,7 +81,16 @@ for (const p of pages) {
     assert(
       main.includes("?service=" + p.menu + "&amp;from=" + p.id + "#enquiry"),
     );
-  if (p.id === 42) assert(nav.includes('href="#enquiry"'));
+  if (p.id === 2)
+    assert.equal((main.match(/<a class="service-tab" href=/g) || []).length, 6);
+  if (p.id === 42) {
+    assert(nav.includes('href="#enquiry"'));
+    assert(
+      main
+        .match(/<form .*?<\/form>/s)[0]
+        .includes('href="' + shared.contacts[1].href + '"'),
+    );
+  }
 }
 assert.equal((read("/faqs/").match(/<summary>/g) || []).length, 22);
 for (const [alias, id] of Object.entries(aliases))

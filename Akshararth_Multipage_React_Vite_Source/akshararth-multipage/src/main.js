@@ -39,13 +39,12 @@ followBookmark();
 window.addEventListener("hashchange", followBookmark);
 mountBrandCursor();
 const hero = document.querySelector(".hero-visual .photo img");
+const progress = document.querySelector("header .progress");
 const reduced = matchMedia("(prefers-reduced-motion:reduce)");
 function scroll() {
   const total = document.documentElement.scrollHeight - innerHeight;
-  document.documentElement.style.setProperty(
-    "--scroll",
-    (total > 0 ? Math.min(100, Math.max(0, (scrollY / total) * 100)) : 0) + "%",
-  );
+  const ratio = total > 0 ? Math.min(1, Math.max(0, scrollY / total)) : 0;
+  progress.style.transform = "scaleX(" + ratio + ")";
   if (hero && !reduced.matches)
     hero.style.transform =
       "scale(1.1) translateY(" + Math.min(scrollY * 0.04, 20) + "px)";

@@ -189,11 +189,10 @@ export function Opening() {
 function Explorer({ items }) {
   const [selected, select] = useState(0);
   const [mobile, setMobile] = useState(false);
-  const timer = useRef();
+  const { ready } = useContext(Context);
   React.useEffect(() => {
     const screen = matchMedia("(max-width:720px)");
     function syncMode() {
-      clearTimeout(timer.current);
       setMobile(screen.matches);
       if (!screen.matches) select((current) => current ?? 0);
     }
@@ -201,13 +200,12 @@ function Explorer({ items }) {
     screen.addEventListener("change", syncMode);
     return () => {
       screen.removeEventListener("change", syncMode);
-      clearTimeout(timer.current);
     };
   }, []);
   function choose(i, button) {
-    clearTimeout(timer.current);
     if (selected === i) {
       if (mobile) select(null);
+      else button.nextElementSibling.querySelector("a")?.focus();
       return;
     }
     select(i);
@@ -223,31 +221,27 @@ function Explorer({ items }) {
     <div className="explorer">
       {items.map(([link, description], i) => (
         <div key={link.id} className="service-row">
-          <button
-            type="button"
-            aria-expanded={i === selected}
-            aria-disabled={!mobile && i === selected ? true : undefined}
-            aria-controls={"service-" + link.id}
-            className={"service-tab" + (i === selected ? " active" : "")}
-            onPointerEnter={(event) => {
-              if (
-                !mobile &&
-                event.pointerType === "mouse" &&
-                !event.currentTarget
-                  .closest(".explorer")
-                  .querySelector(".detail:focus-within")
-              )
-                timer.current = setTimeout(() => select(i), 140);
-            }}
-            onPointerLeave={() => clearTimeout(timer.current)}
-            onClick={(event) => choose(i, event.currentTarget)}
-          >
-            <span className="number">{num(i + 1)}</span>
-            {link.label}
-            <Icon
-              name={mobile ? (i === selected ? "minus" : "plus") : "right"}
-            />
-          </button>
+          {ready ? (
+            <button
+              type="button"
+              aria-expanded={i === selected}
+              aria-controls={"service-" + link.id}
+              className={"service-tab" + (i === selected ? " active" : "")}
+              onClick={(event) => choose(i, event.currentTarget)}
+            >
+              <span className="number">{num(i + 1)}</span>
+              {link.label}
+              <Icon
+                name={mobile ? (i === selected ? "minus" : "plus") : "right"}
+              />
+            </button>
+          ) : (
+            <a className="service-tab" href={link.href}>
+              <span className="number">{num(i + 1)}</span>
+              {link.label}
+              <Icon />
+            </a>
+          )}
           <article
             className="detail"
             id={"service-" + link.id}
@@ -320,6 +314,63 @@ function Next({ section }) {
     </Section>
   );
 }
+function ChapterNav({ sections }) {
+  const { ready } = useContext(Context);
+  const [expanded, setExpanded] = useState(false);
+  const [current, setCurrent] = useState(-1);
+  React.useEffect(() => {
+    const chapters = Array.from(document.querySelectorAll(".chapter"));
+    function update() {
+      const offset =
+        parseFloat(
+          getComputedStyle(document.documentElement).scrollPaddingTop,
+        ) + 24;
+      const active = chapters.findIndex((section) => {
+        const rect = section.getBoundingClientRect();
+        return rect.top <= offset && rect.bottom > offset;
+      });
+      setCurrent(active);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(document.body);
+    window.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+    };
+  }, []);
+  return (
+    <aside>
+      <nav aria-label="On this page">
+        {ready && (
+          <button
+            className="chapter-toggle"
+            type="button"
+            aria-expanded={expanded}
+            aria-controls="chapter-links"
+            onClick={() => setExpanded(!expanded)}
+          >
+            On this page <Icon name={expanded ? "minus" : "plus"} />
+          </button>
+        )}
+        <div id="chapter-links">
+          <div className="eyebrow">On this page</div>
+          {sections.map((s, i) => (
+            <a
+              href={"#section-" + (i + 1)}
+              key={s.title}
+              aria-current={current === i ? "location" : undefined}
+              onClick={() => setExpanded(false)}
+            >
+              {s.title}
+            </a>
+          ))}
+        </div>
+      </nav>
+    </aside>
+  );
+}
 export function Article() {
   const { page } = useContext(Context);
   const rest = page.sections.slice(1);
@@ -340,18 +391,7 @@ export function Article() {
         </Section>
       )}
       <div className="wrap reading">
-        {rest.length > 2 && (
-          <aside>
-            <nav aria-label="On this page">
-              <div className="eyebrow">On this page</div>
-              {rest.map((s, i) => (
-                <a href={"#section-" + (i + 1)} key={s.title}>
-                  {s.title}
-                </a>
-              ))}
-            </nav>
-          </aside>
-        )}
+        {rest.length > 2 && <ChapterNav sections={rest} />}
         <div className="chapters">
           {rest.map((s, i) => (
             <section
@@ -469,7 +509,7 @@ export function About() {
   );
 }
 export function Process() {
-  const { page } = useContext(Context);
+  const { page, ready } = useContext(Context);
   const steps = page.sections.slice(1),
     rail = useRef(null);
   const [index, setIndex] = useState(0);
@@ -499,7 +539,7 @@ export function Process() {
   }
   return (
     <Section className="process">
-      <div className="rail-controls">
+      <div className="rail-controls" hidden={!ready}>
         <span aria-live="polite" aria-atomic="true">
           {num(index + 1)} / {num(steps.length)}
         </span>
@@ -520,7 +560,11 @@ export function Process() {
           <Icon name="right" />
         </button>
       </div>
-      <div className="steps" ref={rail} onScroll={syncStep}>
+      <div
+        className={ready ? "steps" : "steps basic-steps"}
+        ref={rail}
+        onScroll={syncStep}
+      >
         {steps.map((s, i) => (
           <article
             key={s.title}
@@ -538,7 +582,7 @@ export function Process() {
           </article>
         ))}
       </div>
-      <div className="step-dots">
+      <div className="step-dots" hidden={!ready}>
         {steps.map((s, i) => (
           <button
             type="button"

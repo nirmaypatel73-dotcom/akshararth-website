@@ -18,8 +18,7 @@ export function mountBrandCursor() {
     frame = 0,
     visible = false;
   const place = (node, a, b) => {
-    node.style.left = a + "px";
-    node.style.top = b + "px";
+    node.style.translate = a + "px " + b + "px";
   };
   function hide() {
     visible = false;
@@ -44,6 +43,7 @@ export function mountBrandCursor() {
     const target = e.target instanceof Element ? e.target : null;
     if (
       !media.matches ||
+      !("translate" in cursor.style) ||
       reduced.matches ||
       e.pointerType !== "mouse" ||
       !target ||

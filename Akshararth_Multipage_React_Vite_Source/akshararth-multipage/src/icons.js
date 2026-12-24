@@ -1,4 +1,5 @@
 export const paths = {
+  copy: "M8 8h12v13H8zM4 16V3h12",
   up: "M12 20V4m-6 6 6-6 6 6",
   pin: "M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0ZM12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
   phone:

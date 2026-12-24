@@ -232,7 +232,9 @@ function byGroup(items, property) {
   ]);
 }
 export function Header() {
-  const { page, directory, enquiry } = useContext(Context);
+  const { page, directory, enquiry, ready } = useContext(Context);
+  const Group = ready ? "div" : "details";
+  const Trigger = ready ? "button" : "summary";
   const [open, setOpen] = useState(false),
     [panel, setPanel] = useState("");
   const header = useRef(null),
@@ -242,6 +244,29 @@ export function Header() {
     setOpen(false);
     setPanel("");
   }
+  useEffect(() => {
+    if (open || !panel) return;
+    // Paging the document dismisses a desktop panel. Focus and menu scrolling do not.
+    function dismiss(event) {
+      if (event.target.closest?.(".dropdown")) return;
+      if (
+        event.type === "keydown" &&
+        !["PageDown", "PageUp"].includes(event.key)
+      )
+        return;
+      if (document.activeElement?.closest(".dropdown"))
+        nav.current
+          .querySelector('[aria-expanded="true"]')
+          ?.focus({ preventScroll: true });
+      setPanel("");
+    }
+    window.addEventListener("wheel", dismiss, { passive: true });
+    window.addEventListener("keydown", dismiss);
+    return () => {
+      window.removeEventListener("wheel", dismiss);
+      window.removeEventListener("keydown", dismiss);
+    };
+  }, [open, panel]);
   useEffect(() => {
     if (open) nav.current.scrollTop = 0;
   }, [open]);
@@ -278,7 +303,7 @@ export function Header() {
       if (panel) {
         header.current
           .querySelector('[aria-controls="group-' + panel + '"]')
-          .focus();
+          .focus({ preventScroll: true });
         setPanel("");
       } else if (open) {
         burger.current.focus();
@@ -314,19 +339,29 @@ export function Header() {
               height="72"
             />
           </a>
-          <button
-            ref={burger}
-            type="button"
-            className={"hamburger" + (open ? " open" : "")}
-            aria-expanded={open}
-            aria-label={open ? "Close navigation" : "Open navigation"}
-            aria-controls="navigation"
-            onClick={() => (open ? close() : setOpen(true))}
-          >
-            <span />
-            <span />
-            <span />
-          </button>
+          {ready ? (
+            <button
+              ref={burger}
+              type="button"
+              className={"hamburger" + (open ? " open" : "")}
+              aria-expanded={open}
+              aria-label={open ? "Close navigation" : "Open navigation"}
+              aria-controls="navigation"
+              onClick={() => (open ? close() : setOpen(true))}
+            >
+              <span />
+              <span />
+              <span />
+            </button>
+          ) : (
+            <details className="basic-toggle">
+              <summary className="hamburger" aria-label="Toggle navigation">
+                <span />
+                <span />
+                <span />
+              </summary>
+            </details>
+          )}
           <nav
             id="navigation"
             ref={nav}
@@ -353,33 +388,57 @@ export function Header() {
                     <small>01</small>Home
                   </a>
                 ) : (
-                  <div className="menu-group" key={name}>
-                    <button
-                      type="button"
+                  <Group className="menu-group" key={name}>
+                    <Trigger
+                      type={ready ? "button" : undefined}
                       className={top}
-                      aria-expanded={expanded}
+                      aria-expanded={ready ? expanded : undefined}
                       aria-controls={"group-" + name}
                       onClick={() => setPanel(expanded ? "" : name)}
                       onKeyDown={(e) => {
-                        if (e.key === "ArrowDown") {
+                        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                           e.preventDefault();
                           setPanel(name);
-                          requestAnimationFrame(() =>
-                            document
-                              .querySelector("#group-" + name + " a")
-                              ?.focus(),
-                          );
+                          const last = e.key === "ArrowUp";
+                          requestAnimationFrame(() => {
+                            const links = nav.current.querySelectorAll(
+                              "#group-" + name + " a",
+                            );
+                            links[last ? links.length - 1 : 0]?.focus();
+                          });
                         }
                       }}
                     >
                       <small>{num(i + 1)}</small>
                       {name}
                       <Icon name="right" size={15} />
-                    </button>
+                    </Trigger>
                     <div
                       id={"group-" + name}
                       className={"dropdown cols-" + groups.length}
-                      hidden={!expanded}
+                      hidden={ready && !expanded}
+                      onKeyDown={(e) => {
+                        if (
+                          !["ArrowDown", "ArrowUp", "Home", "End"].includes(
+                            e.key,
+                          )
+                        )
+                          return;
+                        const links = Array.from(
+                          e.currentTarget.querySelectorAll("a"),
+                        );
+                        const i = links.indexOf(e.target);
+                        if (i < 0) return;
+                        e.preventDefault();
+                        const step = e.key === "ArrowUp" ? -1 : 1;
+                        const next =
+                          e.key === "Home"
+                            ? 0
+                            : e.key === "End"
+                              ? links.length - 1
+                              : (i + step + links.length) % links.length;
+                        links[next].focus();
+                      }}
                     >
                       {groups.map(([group, pages]) => (
                         <div key={group}>
@@ -399,7 +458,7 @@ export function Header() {
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </Group>
                 );
               })}
             <a
